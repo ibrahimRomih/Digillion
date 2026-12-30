@@ -68,9 +68,13 @@ export default function Miner({
       const t = still ? 0 : now / 1000;
       const center = Math.round(W * (small ? 0.5 : 0.205));
       const half = Math.max(19, Math.min(31, Math.round(W * 0.066)));
-      const cut = Math.round(distance * 3);
+      const pixelsPerMeter = 5;
+      const cut = Math.round(distance * pixelsPerMeter);
       const lag = Math.round(
-        Math.min(H * 0.14, (to - from) * 0.65) * Math.sin(Math.PI * traveled),
+        Math.min(
+          H * 0.14,
+          Math.min((to - from) * 1.5, 4 + (to - from) * 0.65),
+        ) * Math.sin(Math.PI * traveled),
       );
       const foot = Math.round(H * 0.63) + lag;
       const camera = cut - foot;
@@ -95,12 +99,76 @@ export default function Miner({
       }
       rect(0, 0, W, H, "#18151f");
       const edge = small ? W : Math.ceil(W * 0.53);
+      // World zero is the turf line. Sky and trees scroll off with the opening.
+      const ground = -camera;
+      if (ground > 0) {
+        const skyHeight = Math.round(H * 0.63);
+        const sky = ctx.createLinearGradient(0, ground - skyHeight, 0, ground);
+        sky.addColorStop(0, "#4088ce");
+        sky.addColorStop(0.62, "#87d5ee");
+        sky.addColorStop(1, "#ffe7ae");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, edge, ground);
+        const sx = center * 0.61,
+          sy = ground - skyHeight * 0.68;
+        const radius = Math.max(4, Math.min(11, Math.floor(H * 0.05)));
+        glow(sx, sy, radius * 3, "#ffea82");
+        for (let y = -radius; y <= radius; y++) {
+          const width = Math.round(Math.sqrt(radius ** 2 - y * y));
+          rect(
+            sx - width,
+            sy + y,
+            width * 2 + 1,
+            1,
+            y > radius * 0.4 ? "#ffe396" : "#fff8c4",
+          );
+        }
+        for (let i = 0; i < 6; i++) {
+          const x = ((i * 79 + t * (1.5 + i * 0.18)) % (edge + 60)) - 40;
+          const y = ground - skyHeight * (0.43 + noise(i, 4) * 0.46);
+          rect(x, y, 31, 3, "#d6edf6");
+          rect(x + 4, y - 3, 23, 5, "#fff9e8");
+          rect(x + 10, y - 6, 10, 4, "#fff9e8");
+        }
+        for (let x = 0; x < edge; x += 2) {
+          const ridge = Math.round(
+            skyHeight *
+              (0.28 + 0.095 * Math.sin(x / 19) + 0.035 * Math.sin(x / 7)),
+          );
+          const hill = Math.round(
+            skyHeight * (0.16 + 0.048 * Math.cos(x / 14)),
+          );
+          rect(x, ground - ridge, 2, ridge, "#699ba5");
+          rect(x, ground - hill, 2, hill, "#438772");
+        }
+        for (let x = 4; x < edge; x += 13) {
+          if (Math.abs(x - center) < half + 7) continue;
+          const height = Math.round(
+            Math.min(45, skyHeight * 0.52) * (0.55 + noise(x, 11) * 0.45),
+          );
+          rect(x - 1, ground - height, 3, height, "#693d32");
+          for (let j = 0; j < 3; j++) {
+            const y = ground - height + Math.round(j * height * 0.2);
+            const w = Math.round(height * (0.15 + j * 0.04));
+            for (let i = 0; i < w; i++) {
+              rect(x - i, y + i, 2 * i + 1, 2, "#18564b");
+              rect(x - i, y + i, i + 1, 1, j === 0 ? "#80ba59" : "#459353");
+            }
+          }
+        }
+      }
       // Generate the visible section from stable tile coordinates, including seams across strata.
-      for (let wy = Math.floor(camera / 8) * 8; wy < camera + H; wy += 8) {
+      for (
+        let wy = Math.max(0, Math.floor(camera / 8) * 8);
+        wy < camera + H;
+        wy += 8
+      ) {
         const y = wy - camera;
         for (let x = 0; x < edge; x += 8) {
           const v = noise(x, wy);
-          const rock = band((wy + Math.sin(x / 21) * 8 + v * 8) / 3);
+          const rock = band(
+            (wy + Math.sin(x / 21) * 8 + v * 8) / pixelsPerMeter,
+          );
           const shade = v < 0.21 ? 1 : v < 0.78 ? 2 : 3;
           rect(x, y, 8, 8, rock[shade]);
           rect(x, y, 6, 1, "#fff0cc11");
@@ -146,7 +214,7 @@ export default function Miner({
           );
           rect(left - 2, y, 2, h, "#110c1788");
           rect(right, y, 2, h, "#110c1788");
-          if (wy % 48 === 0 && wy + 8 < cut) {
+          if (wy > 0 && wy % 48 === 0 && wy + 8 < cut) {
             const tx = right - 5;
             rect(tx, y + 4, 6, 2, "#905034");
             rect(tx, y + 1, 2, 6, "#5b3124");
@@ -156,9 +224,36 @@ export default function Miner({
           }
         }
       }
+      if (ground > -8) {
+        for (let x = 0; x < edge; x++) {
+          if (
+            cut > 0 &&
+            x >= center - half + Math.floor(noise(12, 0) * 4) &&
+            x < center + half - Math.floor(noise(31, 0) * 4)
+          )
+            continue;
+          const tufts =
+            Math.abs(x - center) > 14 ? Math.floor(noise(x, 21) * 3) : 0;
+          rect(x, ground, 1, 5 + Math.floor(noise(x, 14) * 3), "#493127");
+          rect(x, ground, 1, 3 + Math.floor(noise(x, 19) * 3), "#54823b");
+          rect(
+            x,
+            ground - tufts,
+            1,
+            2 + tufts,
+            noise(x, 42) > 0.5 ? "#b4d959" : "#92c54a",
+          );
+          if (tufts && noise(x, 55) > 0.94)
+            rect(x, ground - tufts - 1, 2, 2, "#ffe484");
+        }
+      }
       // Depth ticks stay attached to the rock, even while the camera catches up.
-      for (let m = Math.floor(camera / 15) * 5; m * 3 < camera + H; m += 5) {
-        const y = m * 3 - camera;
+      for (
+        let m = Math.max(0, Math.floor(camera / (5 * pixelsPerMeter)) * 5);
+        m * pixelsPerMeter < camera + H;
+        m += 5
+      ) {
+        const y = m * pixelsPerMeter - camera;
         const x = center - half - 6;
         rect(x - 2, y, 3, 1, "#f5d2a785");
         if (m % 25 === 0 && m >= 0) {
@@ -171,7 +266,7 @@ export default function Miner({
         }
       }
       const hue = band(distance)[5];
-      rect(center - half + 4, foot, 2 * half - 8, 1, "#f1ac55");
+      if (cut > 0) rect(center - half + 4, foot, 2 * half - 8, 1, "#f1ac55");
       const phase = digging ? ((now - start) / 290) % 1 : 0;
       const hit = digging && phase > 0.48;
       const mx = center - 9;
@@ -224,5 +319,5 @@ export default function Miner({
   return <canvas className="digger" ref={canvas} aria-label="Mine shaft" />;
 }
 export function layer(meters: number) {
-  return band(meters)[0];
+  return meters === 0 ? "Surface" : band(meters)[0];
 }

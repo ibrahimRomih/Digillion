@@ -1,112 +1,67 @@
 import { useRef, useState, useEffect } from "react";
 import { CornerDownLeft } from "lucide-react";
-import dictionary from "../../node_modules/dictionary-en/index.dic?raw";
+import { yearFact } from "../../packages/question-engine/suggest";
+import { normalize } from "../../packages/question-engine/index";
 
-const words = new Map<string, string>();
-for (const line of dictionary.split(/\r?\n/)) {
-  const word = line.split("/")[0];
-  if (!line.includes("!") && /^[A-Za-z]{3,}$/.test(word))
-    words.set(word.toLowerCase(), word);
-}
-
-const byLength = new Map<number, string[]>();
-for (const key of words.keys()) {
-  if (!byLength.has(key.length)) byLength.set(key.length, []);
-  byLength.get(key.length)!.push(key);
-}
-const cache = new Map<string, string>();
-// Bounded Damerau distance counts swapped neighbours as one typo.
-function correct(original: string) {
-  const key = original.toLowerCase();
-  if (key.length < 4 || key.length > 24 || words.has(key)) return original;
-  if (cache.has(key)) return cache.get(key) || original;
-  const limit = key.length >= 10 ? 3 : key.length >= 6 ? 2 : 1;
-  const width = key.length + limit + 1;
-  const matrix = new Uint8Array(width * width);
-  for (let i = 0; i < width; i++) matrix[i] = matrix[i * width] = i;
-  let best = Infinity,
-    choice = "";
-  for (let size = key.length - limit; size <= key.length + limit; size++) {
-    candidates: for (const candidate of byLength.get(size) ?? []) {
-      if (
-        candidate[0] !== key[0] &&
-        candidate[1] !== key[0] &&
-        candidate[0] !== key[1] &&
-        candidate.slice(-2) !== key.slice(-2)
-      )
-        continue;
-      for (let i = 1; i <= key.length; i++) {
-        let min = 99;
-        for (let j = 1; j <= size; j++) {
-          const at = i * width + j;
-          let d = Math.min(
-            matrix[at - 1] + 1,
-            matrix[at - width] + 1,
-            matrix[at - width - 1] + Number(key[i - 1] !== candidate[j - 1]),
-          );
-          if (
-            i > 1 &&
-            j > 1 &&
-            key[i - 1] === candidate[j - 2] &&
-            key[i - 2] === candidate[j - 1]
-          )
-            d = Math.min(d, matrix[at - 2 * width - 2] + 1);
-          matrix[at] = d;
-          min = Math.min(min, d);
-        }
-        if (min > limit) continue candidates;
-      }
-      const distance = matrix[key.length * width + size];
-      if (distance > limit) continue;
-      const rank =
-        distance * 10 +
-        Math.abs(size - key.length) +
-        Number(key[0] !== candidate[0]) * 2 +
-        Number(key.at(-1) !== candidate.at(-1));
-      if (rank < best) {
-        choice = candidate;
-        best = rank;
-      }
-    }
-  }
-  const result = words.get(choice) || "";
-  if (cache.size > 512) cache.clear();
-  cache.set(key, result);
-  return result || original;
-}
 export default function Answer({
   submit,
+  lookup,
+  category,
   party = false,
   ring = false,
   disabled = false,
 }: {
   submit: (value: string) => Promise<void>;
+  lookup: (value: string) => string[] | Promise<string[]>;
+  category?: string;
   party?: boolean;
   ring?: boolean;
   disabled?: boolean;
 }) {
-  const [hint, suggest] = useState(""),
-    [live, preview] = useState(""),
-    [typed, type] = useState(""),
+  const [typed, type] = useState(""),
+    [options, setOptions] = useState<string[]>([]),
+    [selected, select] = useState(0),
     [pending, wait] = useState(false);
   const field = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const value = typed.trim();
-      const option = value.replace(/[\p{L}]+/gu, correct);
-      preview(option === value ? "" : option);
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [typed]);
-  function dismiss() {
-    suggest("");
-    preview("");
-    field.current?.focus();
+  const revision = useRef(0);
+  const timer = useRef<number | undefined>(undefined);
+  const live = options[selected];
+  function clear() {
+    revision.current++;
+    window.clearTimeout(timer.current);
+    setOptions([]);
+    select(0);
+  }
+  useEffect(
+    () => () => {
+      revision.current++;
+      window.clearTimeout(timer.current);
+    },
+    [],
+  );
+  function update(value: string) {
+    type(value);
+    clear();
+    if (normalize(value).length < 3) return;
+    const current = revision.current;
+    if (!party) {
+      const local = lookup(value);
+      if (Array.isArray(local)) setOptions(local);
+      return;
+    }
+    timer.current = window.setTimeout(async () => {
+      try {
+        const matches = await lookup(value);
+        if (revision.current === current) setOptions(matches);
+      } catch {
+        /* A hint is optional. The answer can still be submitted. */
+      }
+    }, 100);
   }
   async function lock(value: string) {
     if (disabled || pending) return;
+    clear();
     wait(true);
-
     try {
       await submit(value);
     } finally {
@@ -114,16 +69,12 @@ export default function Answer({
     }
   }
   function check() {
-    const value = field.current!.value.trim();
-    if (!value) return;
-    if (hint) return lock(hint);
-    const option = value.replace(/[\p{L}]+/gu, correct);
-    if (option !== value) {
-      suggest(option);
-      field.current?.focus();
-      return;
-    }
-    lock(value);
+    const raw = field.current!.value.trim();
+    if (raw) void lock(live || raw);
+  }
+  function cycle(step: number) {
+    select((i) => (i + step + options.length) % options.length);
+    field.current?.focus();
   }
   return (
     <div className="entry">
@@ -141,28 +92,29 @@ export default function Answer({
           spellCheck={false}
           autoCorrect="off"
           autoComplete="off"
-          placeholder="Type your answer…"
+          placeholder="Type 3 letters or digits for hints…"
           maxLength={160}
           required
           readOnly={pending}
-          onChange={(e) => {
-            type(e.currentTarget.value);
-            suggest("");
-            preview("");
-          }}
+          onChange={(e) => update(e.currentTarget.value)}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
-            if (e.key === "Escape" && (hint || live)) {
+            if (e.key === "Escape") {
               e.stopPropagation();
-              dismiss();
+              clear();
+              return;
+            }
+            if (live && ["ArrowUp", "ArrowDown"].includes(e.key)) {
+              e.preventDefault();
+              cycle(e.key === "ArrowDown" ? 1 : -1);
               return;
             }
             if (e.key !== "Enter") return;
             e.preventDefault();
             if (e.repeat) return;
             const value = e.currentTarget.value.trim();
-            if (e.ctrlKey && !value && !ring) lock("");
-            else if (e.shiftKey && value) lock(value);
+            if (e.ctrlKey && !value && !ring) void lock("");
+            else if (e.shiftKey && value) void lock(value);
             else check();
           }}
         />
@@ -173,59 +125,43 @@ export default function Answer({
           <CornerDownLeft />
         </button>
       </form>
-      {live && !hint && (
+      {live && (
         <div className="live" role="status">
-          <button
-            type="button"
-            onClick={() => {
-              suggest(live);
-              field.current?.focus();
-            }}
-          >
-            Did you mean <strong>{live}</strong>? <kbd>Enter</kbd> Review
+          {category === "Calendar" && yearFact(typed) && (
+            <span>{yearFact(typed)} </span>
+          )}
+          <button type="button" onClick={check}>
+            Did you mean <strong>{live}</strong>? <kbd>Enter</kbd>
           </button>
-        </div>
-      )}
-      {hint ? (
-        <div className="spell" role="status">
-          <button disabled={pending} onClick={() => lock(hint)}>
-            Did you mean <strong>{hint}</strong>? <kbd>Enter</kbd>
-          </button>
-          <button
-            disabled={pending}
-            onClick={() => lock(field.current!.value.trim())}
-          >
-            Keep original <kbd>Shift + Enter</kbd>
-          </button>
-          <button
-            onClick={() => {
-              dismiss();
-            }}
-          >
-            Edit <kbd>Esc</kbd>
-          </button>
-        </div>
-      ) : (
-        <div className="answerKeys">
-          <span>
-            {live ? (
-              <>
-                <kbd>Shift + Enter</kbd> Keep original
-              </>
-            ) : (
-              <>
-                <kbd>Enter</kbd> Submit
-              </>
-            )}
-          </span>
-          {!ring && (
-            <button disabled={pending || disabled} onClick={() => lock("")}>
-              {party ? "Skip · lose a heart" : "Skip question"}
-              {!typed && <kbd>Ctrl + Enter</kbd>}
+          {options.length > 1 && (
+            <button
+              type="button"
+              aria-label="Next suggestion"
+              onClick={() => cycle(1)}
+            >
+              ↑ ↓ {selected + 1} / {options.length}
             </button>
           )}
         </div>
       )}
+      <div className="answerKeys">
+        <span>
+          {live ? (
+            <>
+              <kbd>Shift + Enter</kbd> Keep original
+            </>
+          ) : (
+            <>
+              <kbd>Enter</kbd> Submit
+            </>
+          )}
+        </span>
+        {!ring && (
+          <button disabled={pending || disabled} onClick={() => lock("")}>
+            Skip question {!typed && <kbd>Ctrl + Enter</kbd>}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

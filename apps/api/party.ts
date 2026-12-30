@@ -1,3 +1,7 @@
+import {
+  suggestions,
+  variants,
+} from "../../packages/question-engine/suggest.ts";
 import { calendarSet } from "../../packages/question-engine/calendar.ts";
 import { randomInt, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -31,15 +35,16 @@ export function deck(
   ordered = false,
   practice = false,
 ): Puzzle[] {
-  const cards: Puzzle[] = shuffled(
-    previous.filter((q) => practice || (q.reviewed && q.date < day())),
-  )
+  const pool = previous.filter(
+    (q) => practice || (q.reviewed && q.date < day()),
+  );
+  const cards: Puzzle[] = (ordered ? pool : shuffled(pool))
     .slice(0, 7)
     .map((q) => ({
       text: q.text,
       category: q.category,
       example: q.answers[0].name,
-      variants: q.answers.map((a) => [a.name, ...a.aliases, ...a.typos]),
+      variants: variants(q),
       accept: (a) => !!match(q, a),
     }));
   const choose = (xs: string[]) => xs[randomInt(xs.length)];
@@ -433,6 +438,7 @@ const body = z.object({
   mode: z.literal("ring").optional(),
   action: z.enum([
     "activity",
+    "suggest",
     "create",
     "join",
     "start",
@@ -536,7 +542,7 @@ export function installParty(
             if (instance) r.allowed = new Set([id]);
             r.mode = "ring";
             const source = local ? calendarSet(day()) : previous;
-            r.pool = deck(source, false, true).filter(
+            r.pool = deck(source, true, true).filter(
               (q) => q.variants!.length > 1,
             );
             rooms.set(key, r);
@@ -550,6 +556,19 @@ export function installParty(
         );
         const now = Date.now();
         advance(r, now);
+        if (action === "suggest") {
+          check(
+            r.ring &&
+              r.phase === "play" &&
+              r.match === match &&
+              r.round === round &&
+              target(r)?.id === id,
+            "Turn unavailable.",
+          );
+          return void res.json(
+            suggestions(card(r).variants ?? [], input, r.ring.used),
+          );
+        }
         // Connected latecomers watch the active match, then take a seat in the next lobby.
         if (instance && !r.players.some((p) => p.id === id)) {
           if (!["activity", "join", "view", "leave"].includes(action))

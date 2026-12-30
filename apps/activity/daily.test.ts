@@ -30,6 +30,10 @@ it("keeps progress per account, resumes and clears expired saves at UTC midnight
   expect(run("a", "answer").rows.length).toBe(1);
   expect(run("b").rows).toEqual([]);
   expect(run("a").rows.length).toBe(1);
+  const slot = "digillion.daily." + day() + ".a";
+  m.set(slot, JSON.stringify({ rows: [], deadline: Date.now() + 20000 }));
+  expect(run("a").question).toContain("whose capital contains");
+  expect(run("a", "restart").question).not.toContain("whose capital contains");
   vi.advanceTimersByTime(5000);
   expect(run("a").rows).toEqual([]);
   expect(m.size).toBe(0);

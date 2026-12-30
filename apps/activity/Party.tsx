@@ -90,7 +90,8 @@ export default function Party({ post, local, quiet, exit }: Props) {
       if (version !== revision.current) return;
       if (action === "leave") {
         clear();
-        if(exit) exit(); else fail("You left the party.");
+        if (exit) exit();
+        else fail("You left the party.");
         return;
       }
       if (action === "answer") fail("");
@@ -194,7 +195,7 @@ export default function Party({ post, local, quiet, exit }: Props) {
                   className="primary"
                   onClick={() => send("activity", "", "")}
                 >
-                  {error==="You left the party."?"Rejoin":"Retry"}
+                  {error === "You left the party." ? "Rejoin" : "Retry"}
                 </button>
               ) : (
                 <p>Joining the Activity…</p>
@@ -277,6 +278,17 @@ export default function Party({ post, local, quiet, exit }: Props) {
                       {target?.me ? (
                         <Answer
                           ring
+                          category={r.category}
+                          lookup={(input) =>
+                            post("party", {
+                              action: "suggest",
+                              guest: local ? guestId() : undefined,
+                              code: r.code,
+                              match: r.match,
+                              round: r.round,
+                              input,
+                            })
+                          }
                           key={r.round}
                           party
                           disabled={busy || !seconds}

@@ -28,7 +28,8 @@ import "@fontsource/pixelify-sans/700.css";
 import { Title, World } from "./World";
 import Miner, { layer } from "./Miner";
 import Party from "./Party";
-import { dailyView } from "./daily";
+import { yearFact } from "../../packages/question-engine/suggest";
+import { dailyView, dailySuggestions, dailyMaximum, examples } from "./daily";
 import type { Player } from "../../packages/shared/index";
 let player: Player;
 import "./style.css";
@@ -299,6 +300,7 @@ function App() {
   const home = page === "Daily";
   const mining = ["Play", "Reveal", "Results"].includes(page);
   const meters = sum(rows) + n;
+  const maximum = dailyMaximum();
   return (
     <MotionConfig reducedMotion={quiet ? "always" : "user"}>
       <div
@@ -340,7 +342,9 @@ function App() {
           )}
           <div className="tools">
             {v.question ? (
-              <b>{sum(rows)} / 700</b>
+              <b>
+                {sum(rows)} / {maximum}
+              </b>
             ) : (
               <>
                 <button aria-label="Settings" onClick={() => go("Settings")}>
@@ -388,7 +392,7 @@ function App() {
                 <div className="facts">
                   <Layers />7 questions <i /> <Timer />
                   25s each <i /> <Trophy />
-                  700 pts
+                  {maximum} pts
                 </div>
                 <div className="actions">
                   {v.available ? (
@@ -462,7 +466,12 @@ function App() {
                     <div style={{ width: time * 4 + "%" }} />
                   </div>
                   <h2>{v.question}</h2>
-                  <Answer submit={(value) => call("answer", n, value)} />
+                  <Answer
+                    key={n}
+                    category={v.category}
+                    lookup={(value) => dailySuggestions(n, value)}
+                    submit={(value) => call("answer", n, value)}
+                  />
                 </>
               ) : page === "Reveal" && last ? (
                 <>
@@ -479,12 +488,31 @@ function App() {
                     <Counter points={last.points} /> pts · +{last.points + 1} m
                   </h3>
                   <p>
-                    {last.points
-                      ? "Correct · Estimated rarity"
-                      : last.input
-                        ? "No match in this question’s answer list."
-                        : "No answer submitted."}
+                    {last.points ? (
+                      ["Numbers", "Mathematics", "Calendar"].includes(
+                        last.category,
+                      ) ? (
+                        "Correct · Fixed puzzle score"
+                      ) : (
+                        "Correct · Estimated rarity"
+                      )
+                    ) : (
+                      <>
+                        {last.category === "Calendar" && yearFact(last.input)}{" "}
+                        Valid answers include{" "}
+                        {examples(n - 1)
+                          .slice(0, 4)
+                          .join(", ")}
+                        .
+                      </>
+                    )}
                   </p>
+                  {!last.points && examples(n - 1).length > 4 && (
+                    <details className="solutions">
+                      <summary>All {examples(n - 1).length} answers</summary>
+                      <p>{examples(n - 1).join(" · ")}</p>
+                    </details>
+                  )}
                   {primary(done ? "See results" : "Next question", () =>
                     done ? go("Results") : call("next"),
                   )}
@@ -507,7 +535,9 @@ function App() {
                         Misses and skips score zero. Dig one metre per round
                         plus one per point. Your progress stays on this device
                         until midnight UTC. Reloading keeps the timer running.
-                        Scores use estimated rarity.
+                        Familiar answers earn fewer points. Less obvious answers
+                        earn more. We estimate which answers players will think
+                        of first. Number and calendar puzzles give fixed points.
                       </p>
                       {primary("Back to daily", () => go("Daily"))}
                     </>
@@ -515,7 +545,8 @@ function App() {
                   {page === "Results" && (
                     <>
                       <h3>
-                        Descent complete · <Counter points={sum(rows)} /> / 700
+                        Descent complete · <Counter points={sum(rows)} /> /{" "}
+                        {maximum}
                       </h3>
                       {primary("Play again · R", () => call("restart"))}
                       <p>#{num} · Saved until midnight UTC</p>
@@ -541,7 +572,7 @@ function App() {
                                       ][tier(r.points)],
                                   )
                                   .join(" "),
-                                "Score: " + sum(rows) + "/700",
+                                "Score: " + sum(rows) + "/" + maximum,
                               ].join("\n"),
                             );
                             copy(true);
@@ -565,7 +596,7 @@ function App() {
                         rows.filter((r) => r.points > 0).length,
                       )}
                       {stats("Depth", meters + " m")}
-                      {stats("Score", sum(rows) + " / 700")}
+                      {stats("Score", sum(rows) + " / " + maximum)}
                       <p>Only today’s run is saved on this device.</p>
                     </>
                   )}

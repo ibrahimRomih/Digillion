@@ -10,7 +10,7 @@ export const question = z
     id: z.string().regex(/^[\w-]+$/),
     text: z.string().min(10),
     category: z.string().min(1),
-    difficulty: z.enum(["Moderate", "Hard", "Very hard", "Expert"]),
+    difficulty: z.enum(["Easy", "Moderate", "Hard", "Very hard", "Expert"]),
     date: z.iso.date(),
     source: z.url(),
     reviewed: z.boolean(),
@@ -19,6 +19,7 @@ export const question = z
         z.object({
           name: z.string().min(1),
           aliases: z.array(z.string()).default([]),
+          estimatedPoints: z.number().int().min(1).max(100).optional(),
           weight: z.number().positive().max(10000),
           explanation: z.string().optional(),
           typos: z.array(z.string()).default([]),
@@ -51,13 +52,14 @@ export function score(
 ) {
   const a = q.answers.find((x) => x.name === name);
   if (!a) return 0;
+  if (a.estimatedPoints !== undefined) return a.estimatedPoints;
   const prior = a.weight / q.answers.reduce((n, x) => n + x.weight, 0);
   const share =
     (40 * prior + (Object.hasOwn(counts, a.name) ? counts[a.name] : 0)) /
     (40 + Object.values(counts).reduce((a, b) => a + b, 0));
   return Math.max(1, Math.min(100, Math.round(100 * Math.exp(-6 * share))));
 }
-export const levels = [
+export const levels: readonly Q["difficulty"][] = [
   "Moderate",
   "Hard",
   "Hard",

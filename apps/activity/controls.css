@@ -326,3 +326,31 @@ a:focus-visible {
     --bar: 0px;
   }
 }
+
+.entry .live {
+  display: flex;
+  align-items: baseline;
+  gap: 0 12px;
+  flex-wrap: wrap;
+  font: 13px var(--mono);
+  color: #f6ddbf;
+}
+.entry .live button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+}
+
+.solutions {
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: #ffda9e;
+}
+.solutions summary {
+  cursor: pointer;
+}
+.solutions p {
+  max-height: 18vh;
+  overflow: auto;
+  line-height: 1.6;
+}
