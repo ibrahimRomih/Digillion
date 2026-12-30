@@ -1,0 +1,309 @@
+.modes {
+  display: flex;
+  gap: 8px;
+  margin: 20px 0;
+}
+.modes button {
+  font: 700 21px var(--display);
+  background: #352936;
+  border: 2px solid #685047;
+  padding: 10px 18px;
+}
+.modes button[aria-pressed="true"] {
+  color: #ffce54;
+  border-color: currentColor;
+}
+.seat,
+.ringClock {
+  position: absolute;
+  transform: translateX(-50%);
+  text-align: center;
+  background: #16101fe8;
+  color: #ffecca;
+  padding: 2px 4px;
+  max-width: 24%;
+  font: 600 clamp(10px, 2.45cqw, 16px)/1.25 "Space Grotesk Variable";
+  white-space: nowrap;
+}
+.seat span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.seat.aimed {
+  outline: 2px solid #ffca49;
+  color: #ffcf54;
+}
+.seat b,
+.seat em {
+  display: inline;
+  position: static;
+  transform: none;
+  font: normal clamp(11px, 2.6cqw, 19px)/1 sans-serif;
+  letter-spacing: 1px;
+  color: #ff5466;
+}
+.seat em {
+  color: #655065;
+}
+.ringClock {
+  left: 50%;
+  top: 30%;
+  font: clamp(14px, 4.1cqw, 30px) var(--pixel);
+  color: #ffdb69;
+  text-shadow: 2px 3px #271928;
+  background: #281b2b;
+}
+.ringClock.urgent {
+  color: #ff796a;
+}
+
+.cave {
+  background: #1c171f;
+}
+.cave main {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 39%);
+  align-items: stretch;
+  min-height: 0;
+}
+.cave .arena {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+  container-type: inline-size;
+}
+.cave .arena canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.cave article {
+  min-width: 0;
+  width: 100%;
+  padding: 24px clamp(20px, 3vw, 58px);
+  margin: auto;
+}
+.cave h2 {
+  font-size: clamp(22px, 2.1vw, 32px);
+  margin: 14px 0 20px;
+}
+.cave .line {
+  gap: 8px;
+  padding: 9px 0;
+}
+.cave .notice {
+  color: #ffb992;
+  margin: 6px 0;
+  font: 14px var(--mono);
+}
+.cave .roster[hidden] {
+  display: none;
+}
+
+.arena .seat {
+  font-size: clamp(11px, 1.75cqw, 16px);
+  padding: 2px 7px;
+  max-width: 19%;
+}
+.arena .seat b,
+.arena .seat em {
+  font-size: clamp(11px, 1.75cqw, 16px);
+}
+.arena .ringClock {
+  font-size: clamp(14px, 2.7cqw, 26px);
+  top: 29%;
+  line-height: 1.15;
+}
+.cave main {
+  grid-template-columns: minmax(0, 1fr) clamp(355px, 40vw, 690px);
+  background: linear-gradient(110deg, #35202a 36%, #251b26 65%, #17141e 94%);
+}
+.cave .arena {
+  min-height: 320px;
+}
+.cave .arena:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: linear-gradient(
+    90deg,
+    transparent 78%,
+    #241b25aa 92%,
+    #231b25 100%
+  );
+}
+.cave .arena canvas {
+  z-index: -2;
+}
+.cave article {
+  padding: 32px clamp(24px, 3.6vw, 64px) 32px clamp(18px, 2.2vw, 42px);
+  max-height: calc(100dvh - var(--bar));
+  overflow: auto;
+}
+.cave main {
+  background: linear-gradient(90deg, #231b25 60%, #18151f);
+}
+.cave .in-match .eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #e8b977;
+  line-height: 1.6;
+}
+.in-match .eyebrow .ml-auto {
+  display: none;
+}
+.cave .turn {
+  display: flex;
+  flex-direction: column;
+}
+.cave .turn > .line {
+  border: 0;
+  padding: 0;
+  margin: 20px 0 11px;
+  font: 700 clamp(23px, 2.3vw, 36px) var(--display);
+  color: #ffcf57;
+}
+.turn > .line strong {
+  overflow-wrap: anywhere;
+}
+.turn .track {
+  width: 100%;
+  height: 4px;
+  margin: 0 0 clamp(18px, 3vh, 32px);
+  background: #50404d;
+}
+.turn .track div {
+  transition: width 0.1s linear;
+}
+.cave .turn h2 {
+  margin: 0 0 24px;
+  font: 650 clamp(22px, 2.12vw, 34px)/1.22 "Space Grotesk Variable";
+  letter-spacing: -0.028em;
+  color: #fff3d9;
+}
+.turn .entry {
+  width: 100%;
+}
+.turn .entry form {
+  background: #18141e;
+}
+.turn > p {
+  margin: 0;
+  color: #d8c6bb;
+  line-height: 1.45;
+}
+.turn > small {
+  margin-top: 15px;
+}
+.cave .turn .notice {
+  color: #ffb399;
+  margin: 0 0 12px;
+}
+.turn .used {
+  order: 6;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 24px;
+  padding-top: 17px;
+  border-top: 1px solid #ffe1c121;
+  font: 13px var(--mono);
+}
+.used strong {
+  width: 100%;
+  color: #bfaeab;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+.used span {
+  background: #ffffff0c;
+  border: 1px solid #ffffff17;
+  color: #efddd0;
+  padding: 5px 8px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.cave .turn .used span:first-of-type {
+  color: #ffd474;
+  border-color: #e6aa425c;
+}
+@media (max-width: 920px) {
+  .cave main {
+    grid-template-columns: minmax(0, 1fr) minmax(315px, 46%);
+  }
+  .cave article {
+    padding: 18px;
+  }
+  .turn .answerKeys,
+  .turn .spell {
+    font-size: 11px;
+  }
+  .turn kbd {
+    font-size: 10px;
+  }
+}
+@media (max-height: 550px) {
+  .cave .turn > .line {
+    margin: 7px 0;
+  }
+  .turn .track,
+  .cave .turn h2 {
+    margin-bottom: 12px;
+  }
+  .cave .turn h2 {
+    font-size: 19px;
+  }
+  .turn .used {
+    margin-top: 12px;
+    padding-top: 8px;
+  }
+  .cave article {
+    padding-block: 12px;
+  }
+  .cave .arena {
+    min-height: 220px;
+  }
+}
+@media (max-width: 680px) and (min-height: 540px), (max-width: 570px) {
+  .cave main {
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(#231b25 45%, #18151f);
+  }
+  .cave .arena {
+    height: clamp(210px, 42svh, 440px);
+    min-height: 0;
+    flex: none;
+  }
+  .cave .arena:after {
+    background: linear-gradient(transparent 86%, #231b25);
+  }
+  .cave article {
+    padding: 12px 5vw 24px;
+    max-height: none;
+    margin: 0 auto;
+  }
+  .cave .turn > .line {
+    margin: 7px 0;
+  }
+  .cave .turn h2 {
+    font-size: 20px;
+    margin-bottom: 14px;
+  }
+  .turn .track {
+    margin-bottom: 12px;
+  }
+  .turn .used {
+    margin-top: 14px;
+    padding-top: 10px;
+  }
+}
