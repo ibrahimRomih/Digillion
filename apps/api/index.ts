@@ -57,6 +57,7 @@ app.post("/api/auth", async (req, res) => {
     instance = instanceId;
     const response = await fetch("https://discord.com/api/oauth2/token", {
       method: "POST",
+      signal: AbortSignal.timeout(10000),
       body: new URLSearchParams({
         client_id: env.DISCORD_CLIENT_ID!,
         client_secret: env.DISCORD_CLIENT_SECRET!,
@@ -64,13 +65,26 @@ app.post("/api/auth", async (req, res) => {
         code,
       }),
     });
-    if (!response.ok) throw Error();
+    if (!response.ok) {
+      const reason = (await response.json().catch(() => null))?.error;
+      const error =
+        reason === "invalid_client"
+          ? "Check the Discord client ID and secret in Railway."
+          : reason === "invalid_grant"
+            ? "Discord rejected the sign-in code. Relaunch the Activity."
+            : "Discord token exchange failed (" + response.status + ").";
+      return void res.status(502).json({ error });
+    }
     access_token = (await response.json()).access_token;
     const headers = { Authorization: "Bearer " + access_token };
     const me = await fetch("https://discord.com/api/v10/users/@me", {
       headers,
+      signal: AbortSignal.timeout(10000),
     });
-    if (!me.ok) throw Error();
+    if (!me.ok)
+      return void res
+        .status(502)
+        .json({ error: "Discord profile lookup failed (" + me.status + ")." });
     const { id, username, avatar } = await me.json();
     user = {
       id,

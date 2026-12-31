@@ -47,12 +47,61 @@ import {
 } from "../../packages/shared/index";
 let token = "",
   local = false;
+let soloOnly = false;
+function solo() {
+  soloOnly = true;
+  local = true;
+  player = { id: "browser", name: "Explorer", avatar: "", guild: "" };
+}
+function message(e: unknown) {
+  const data = e as {
+    code?: number;
+    message?: string;
+    data?: { message?: string };
+  };
+  const detail =
+    data?.message || data?.data?.message || (typeof e === "string" ? e : "");
+  const reason =
+    typeof detail === "string" && detail !== "[object Object]"
+      ? detail.slice(0, 180)
+      : "Please reopen Digillion in Discord.";
+  return typeof data?.code === "number"
+    ? reason + " (Discord " + data.code + ")"
+    : reason;
+}
+async function step<T>(
+  label: string,
+  task: () => Promise<T>,
+  ms = 15000,
+): Promise<T> {
+  let timer: number | undefined;
+  try {
+    return await Promise.race([
+      task(),
+      new Promise<never>((_, reject) => {
+        timer = window.setTimeout(
+          () => reject(Error("Timed out. Please try again.")),
+          ms,
+        );
+      }),
+    ]);
+  } catch (e) {
+    throw Error(label + " — " + message(e));
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
 async function post(path: string, data: unknown) {
   const res = await fetch("/api/" + path, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: token },
     body: JSON.stringify(data),
   });
+  if (path === "auth" && !res.ok)
+    throw Error(
+      (await res.json().catch(() => null))?.error ||
+        "Sign-in service unavailable (" + res.status + ").",
+    );
   if (path === "party" && res.status !== 401 && !res.ok)
     throw Error((await res.json()).error || "Party unavailable");
   if (!res.ok)
@@ -64,11 +113,7 @@ async function post(path: string, data: unknown) {
   return res.json();
 }
 async function login() {
-  const {
-    dev,
-    client,
-    partyOnly,
-  } = await (await fetch("/api/config")).json();
+  const { dev, client, partyOnly } = await (await fetch("/api/config")).json();
   if (partyOnly) {
     return true;
   }
@@ -78,22 +123,38 @@ async function login() {
     player = { id: "local", name: "Explorer", guild: "", avatar: "" };
     return;
   }
+  if (!new URLSearchParams(location.search).get("frame_id")) {
+    solo();
+    return;
+  }
   const { DiscordSDK } = await import("@discord/embedded-app-sdk");
   const sdk = new DiscordSDK(client);
-  await sdk.ready();
-  const { code } = await sdk.commands.authorize({
-    client_id: client,
-    response_type: "code",
-    state: crypto.randomUUID(),
-    prompt: "none",
-    scope: ["identify"],
-  });
-  const auth = await post("auth", {
-    code,
+  await step("Connecting to Discord", () => sdk.ready());
+  const { code } = await step(
+    "Discord authorization",
+    () =>
+      sdk.commands.authorize({
+        client_id: client,
+        response_type: "code",
+        state: crypto.randomUUID(),
+        prompt: "none",
+        scope: ["identify"],
+      }),
+    90000,
+  );
+  const auth = await step(
+    "Account verification",
+    () =>
+      post("auth", {
+        code,
 
-    instanceId: sdk.instanceId,
-  });
-  await sdk.commands.authenticate({ access_token: auth.access_token });
+        instanceId: sdk.instanceId,
+      }),
+    25000,
+  );
+  await step("Discord authentication", () =>
+    sdk.commands.authenticate({ access_token: auth.access_token }),
+  );
   token = auth.token;
   player = auth.user;
 }
@@ -180,7 +241,7 @@ function App() {
       else if (data.question) go("Play");
       else if (action === "answer" || page === "Play") go("Reveal");
     } catch (e) {
-      err(String(e));
+      err(message(e));
     } finally {
       busy.current = false;
     }
@@ -190,9 +251,10 @@ function App() {
       .then((only) => {
         if (only) return setLan(true);
         if (!local) go("Party");
+        else if (soloOnly) go("Daily");
         return call();
       })
-      .catch((e) => err(String(e)));
+      .catch((e) => err(message(e)));
     const t = setInterval(() => tick(Date.now() + offset.current), 200);
     return () => clearInterval(t);
   }, []);
@@ -229,7 +291,7 @@ function App() {
     return () => window.removeEventListener("keydown", replay);
   }, [page, v, lan]);
   if (lan) return <Party post={post} local quiet={quiet} />;
-  if (page === "Party" && v)
+  if (!soloOnly && page === "Party" && v)
     return (
       <Party
         post={post}
@@ -241,7 +303,36 @@ function App() {
         }}
       />
     );
-  if (!v) return <div className="loading">{error || "Packing gear…"}</div>;
+  if (!v)
+    return (
+      <div
+        className="loading"
+        style={{ padding: 24, textAlign: "center", gap: 16 }}
+      >
+        {error ? (
+          <>
+            <h2>Digillion</h2>
+            <p role="alert" style={{ maxWidth: 480, overflowWrap: "anywhere" }}>
+              {error}
+            </p>
+            <button className="primary" onClick={() => location.reload()}>
+              Retry sign-in
+            </button>
+            <button
+              onClick={() => {
+                solo();
+                go("Daily");
+                void call();
+              }}
+            >
+              Play solo
+            </button>
+          </>
+        ) : (
+          "Packing gear…"
+        )}
+      </div>
+    );
   const { rows, date, user, board, archive } = v,
     n = rows.length,
     last = rows.at(-1),
@@ -403,16 +494,29 @@ function App() {
                   ) : (
                     <p>Next challenge pending review</p>
                   )}
-                  <button className="party-launch" onClick={() => go("Party")}>
-                    <Users />
-                    Party mode
-                  </button>
+                  {!soloOnly && (
+                    <button
+                      className="party-launch"
+                      onClick={() => go("Party")}
+                    >
+                      <Users />
+                      Party mode
+                    </button>
+                  )}
                   <button onClick={() => go("How to play")}>
                     <HelpCircle /> How to play
                   </button>
                 </div>
                 <div className="shortcuts">
-                  <kbd>Enter</kbd> Daily <kbd>P</kbd> Party <kbd>← →</kbd> Move
+                  <kbd>Enter</kbd> Daily{" "}
+                  {soloOnly ? (
+                    " · Open in Discord for parties"
+                  ) : (
+                    <>
+                      <kbd>P</kbd> Party
+                    </>
+                  )}{" "}
+                  <kbd>← →</kbd> Move
                 </div>
                 {n > 0 && (
                   <button className="shortcuts" onClick={() => call("restart")}>
