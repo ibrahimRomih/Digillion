@@ -258,11 +258,16 @@ export default function Miner({
         rect(x - 2, y, 3, 1, "#f5d2a785");
         if (m % 25 === 0 && m >= 0) {
           rect(x - 7, y, 8, 1, "#ffe9b4");
-          rect(x - 38, y - 5, 30, 11, "#18131ee0");
-          ctx.fillStyle = "#fff0cc";
-          ctx.font = "bold 8px monospace";
+          ctx.save();
+          const right = Math.max(30, x - 9);
+          rect(right - 30, y - 6, 32, 13, "#130e1af2");
+          ctx.fillStyle = "#fff5d2";
+          ctx.font = "bold 10px monospace";
           ctx.textAlign = "right";
-          ctx.fillText(m + "m", x - 10, y + 3);
+          ctx.shadowColor = "#ffaf37";
+          ctx.shadowBlur = 3;
+          ctx.fillText(m + "m", right, y + 4);
+          ctx.restore();
         }
       }
       const hue = band(distance)[5];

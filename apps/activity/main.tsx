@@ -207,11 +207,7 @@ function Counter({ points }: { points: number }) {
 function App() {
   const [lan, setLan] = useState(false);
   const [v, set] = useState<View>(),
-    [page, go] = useState(
-      new URLSearchParams(location.search).has("party") || sessionStorage.room
-        ? "Party"
-        : "Daily",
-    ),
+    [page, go] = useState("Daily"),
     [now, tick] = useState(Date.now()),
     [error, err] = useState(""),
     [quiet, mute] = useState(!!sessionStorage.quiet),
@@ -235,7 +231,7 @@ function App() {
       if (v && data.date !== v.date && page !== "Party") go("Daily");
       else if (!data.question && page === "Play" && !data.rows.length)
         go("Daily");
-      else if (page === "Party" || (!v && !local)) return;
+      else if (page === "Party" || !v) return;
       else if (
         data.question &&
         action === "answer" &&
@@ -254,8 +250,6 @@ function App() {
     login()
       .then(async (only) => {
         if (only) return setLan(true);
-        if (!local) go("Party");
-        else if (soloOnly) go("Daily");
         await call();
       })
       .catch((e) => err(message(e)));
@@ -303,7 +297,7 @@ function App() {
         quiet={quiet}
         exit={() => {
           if (local) history.replaceState({}, "", location.pathname);
-          go(v.question ? "Play" : "Daily");
+          go("Daily");
         }}
       />
     );
@@ -490,7 +484,11 @@ function App() {
                 <div className="actions">
                   {v.available ? (
                     primary(
-                      done ? "View results" : n ? "Resume" : "Play daily",
+                      done
+                        ? "View results"
+                        : n || v.question
+                          ? "Resume"
+                          : "Play daily",
                       () => (done ? go("Results") : call("next")),
                     )
                   ) : (
@@ -544,7 +542,12 @@ function App() {
                   <div>
                     <Pickaxe size={18} />
                     {layer(meters)}
-                    <span>{meters} m</span>
+                    <span
+                      className="depth-reading"
+                      aria-label={meters + " metres deep"}
+                    >
+                      {meters} <small>m</small>
+                    </span>
                   </div>
                   <div>
                     {Array.from({ length: 7 }, (_, i) => i).map((s, i) => (

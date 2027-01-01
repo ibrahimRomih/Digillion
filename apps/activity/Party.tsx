@@ -62,7 +62,6 @@ export default function Party({ post, local, quiet, exit }: Props) {
   const ring = !!r;
   const target = r?.players[r.active];
   function clear() {
-    delete sessionStorage.room;
     if (local) history.replaceState({}, "", location.pathname);
     set(undefined);
     ask(false);
@@ -95,7 +94,6 @@ export default function Party({ post, local, quiet, exit }: Props) {
         return;
       }
       if (action === "answer") fail("");
-      if (local) sessionStorage.room = data.code;
       offset.current = data.now - (sent + Date.now()) / 2;
       tick(Date.now() + offset.current);
       set(data);
@@ -221,7 +219,7 @@ export default function Party({ post, local, quiet, exit }: Props) {
                     {local && exit
                       ? "Open another tab on this computer to join. "
                       : !local
-                        ? "Friends who join this Activity enter automatically. "
+                        ? "Friends can choose Party mode from the main menu to join. "
                         : ""}
                     25 seconds per turn. Pass the same question clockwise. Each
                     answer can only be used once.

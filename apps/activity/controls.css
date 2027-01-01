@@ -316,7 +316,6 @@ a:focus-visible {
   }
 }
 @media (max-height: 380px) {
-  .scene:has(.entry) .depth,
   .scene:has(.entry) header,
   .home .hero p,
   .home footer {
@@ -353,4 +352,26 @@ a:focus-visible {
   max-height: 18vh;
   overflow: auto;
   line-height: 1.6;
+}
+
+.scene .depth .depth-reading {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  color: #fff3bb;
+  font: clamp(16px, 2vw, 23px)/1.25 var(--pixel);
+  text-transform: none;
+  text-shadow:
+    0 2px 0 #301724,
+    0 0 6px #ffb32ca8,
+    0 0 18px #ff9a2370;
+}
+.depth-reading small {
+  color: #ffcf65;
+  font: 0.68em var(--pixel);
+}
+@media (max-height: 380px) {
+  .scene:has(.entry) .depth > div + div {
+    display: none;
+  }
 }
