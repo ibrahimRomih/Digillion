@@ -1,16 +1,15 @@
+import { topics, openTopics, unpack } from "./topics.ts";
 import { estimatePoints } from "./rarity.ts";
 import { countries, languages } from "countries-list";
 import elements from "periodic-table/data.json" with { type: "json" };
-import { normalize, levels, question, type Q } from "./index.ts";
+import { normalize, question, type Q } from "./index.ts";
 
 const places = Object.values(countries);
 const geography = "https://www.npmjs.com/package/countries-list/v/3.4.1";
 const reference = "https://www.npmjs.com/package/periodic-table";
 const calendar =
   "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/getUTCDay";
-const math = "https://mathworld.wolfram.com/PrimeNumber.html";
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
-const zones = Intl.supportedValuesOf("timeZone");
 const aliases: Record<string, string[]> = {
   Sulfur: ["Sulphur"],
   Aluminum: ["Aluminium"],
@@ -33,12 +32,12 @@ const aliases: Record<string, string[]> = {
   Moscow: ["Moskva"],
   Prague: ["Praha"],
 };
-type Item = { name: string; aliases?: string[] };
+type Item = { name: string; aliases?: string[]; estimatedPoints?: number };
 function select(category: string, source: string, text: string, items: Item[]) {
   const names = new Set(items.map((x) => normalize(x.name)));
   const answers = items
     .filter((a) => a.name && names.delete(normalize(a.name)))
-    .map(({ name }) => ({ name, weight: 1 }));
+    .map(({ name, estimatedPoints }) => ({ name, estimatedPoints, weight: 1 }));
   const keys = new Set(answers.map((a) => normalize(a.name)));
   return {
     category,
@@ -59,10 +58,6 @@ function select(category: string, source: string, text: string, items: Item[]) {
   };
 }
 type Candidate = ReturnType<typeof select>;
-const catalog: Candidate[][] = Array.from({ length: 7 }, () => []);
-function add(slot: number, c: Candidate) {
-  if (c.answers.length >= 8 && c.answers.length <= 80) catalog[slot].push(c);
-}
 function country(p: (typeof places)[number]): Item {
   return {
     name: p.name,
@@ -83,146 +78,6 @@ function country(p: (typeof places)[number]): Item {
         : []),
     ],
   };
-}
-for (const letter of alphabet) {
-  const has = (name: string) => normalize(name).includes(letter.toLowerCase());
-  const lacks = (name: string) => !has(name);
-  const region = places.filter(
-    (p) => p.capital && has(p.capital) && lacks(p.name),
-  );
-  add(
-    0,
-    select(
-      "Geography",
-      geography,
-      "Name a country or territory whose capital contains “" +
-        letter +
-        "” but whose English name does not.",
-      region.map(country),
-    ),
-  );
-  add(
-    1,
-    select(
-      "Chemistry",
-      reference,
-      "Name an element with “" +
-        letter +
-        "” in its US English name but not in its symbol.",
-      elements.filter((e) => has(e.name) && lacks(e.symbol)),
-    ),
-  );
-  add(
-    2,
-    select(
-      "Languages",
-      geography,
-      "Name a language in ISO 639-1 whose English name contains “" +
-        letter +
-        "” but whose two-letter code does not.",
-      Object.entries(languages)
-        .filter(([code, l]) => has(l.name) && lacks(code))
-        .map(([, l]) => ({ name: l.name, aliases: [l.native] })),
-    ),
-  );
-  add(
-    3,
-    select(
-      "World clocks",
-      "https://www.iana.org/time-zones",
-      "Name a location in an IANA time zone beginning with America/ whose last component contains “" +
-        letter +
-        "”. Give just the location.",
-      zones
-        .filter((z) => z.startsWith("America/"))
-        .map((z) => ({
-          name: z.split("/").at(-1)!.replaceAll("_", " "),
-          aliases: [z, z.slice(8)],
-        }))
-        .filter((a) => has(a.name)),
-    ),
-  );
-  add(
-    6,
-    select(
-      "Capitals",
-      geography,
-      "Name a capital without “" +
-        letter +
-        "” whose country or territory contains “" +
-        letter +
-        "” in English.",
-      places
-        .filter((p) => p.capital && lacks(p.capital) && has(p.name))
-        .map((p) => ({ name: p.capital })),
-    ),
-  );
-}
-for (let base = 1; base <= 90; base++) {
-  const end = base + 19;
-  add(
-    1,
-    select(
-      "Chemistry",
-      reference,
-      "Give the full name of an element with an even atomic number from " +
-        base +
-        " to " +
-        end +
-        " inclusive.",
-      elements.filter(
-        (e) =>
-          e.atomicNumber >= base &&
-          e.atomicNumber <= end &&
-          e.atomicNumber % 2 === 0,
-      ),
-    ),
-  );
-}
-for (let i = 0; i < 110; i++) {
-  const low = 101 + i * 10;
-  const primes = Array.from({ length: 80 }, (_, j) => low + j).filter((n) => {
-    for (let k = 2; k * k <= n; k++) if (n % k === 0) return false;
-    return true;
-  });
-  add(
-    4,
-    select(
-      "Mathematics",
-      math,
-      "Give a prime number from " + low + " to " + (low + 79) + " inclusive.",
-      primes.map((n) => ({ name: String(n) })),
-    ),
-  );
-  const start = 1600 + i * 3;
-  const weekday = i % 7;
-  const dayName = [
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-  ][weekday];
-  const years = Array.from({ length: 100 }, (_, j) => start + j).filter(
-    (y) => new Date(Date.UTC(y, 0, 1)).getUTCDay() === weekday,
-  );
-  add(
-    5,
-    select(
-      "Calendar",
-      calendar,
-      "Give a year from " +
-        start +
-        " to " +
-        (start + 99) +
-        " when January 1 fell on a " +
-        dayName +
-        " in the Gregorian calendar.",
-      years.map((y) => ({ name: String(y) })),
-    ),
-  );
 }
 // Every warm-up has at least eight distinct answers for a full Cave Ring.
 const warm: Candidate[][] = Array.from({ length: 6 }, () => []);
@@ -317,25 +172,10 @@ for (const [code, label] of Object.entries(regions))
       )
       .map(country),
   );
-for (let n = 2; n <= 11; n++) {
-  const end = n * 12;
-  offer(
-    2,
-    "Numbers",
-    math,
-    "Give a multiple of " + n + " from " + n + " to " + end + ".",
-    Array.from({ length: 12 }, (_, i) => ({ name: String((i + 1) * n) })),
-  );
-  offer(
-    2,
-    "Numbers",
-    math,
-    "Give a two-digit number ending in " + (n % 10) + ".",
-    Array.from({ length: 9 }, (_, i) => ({
-      name: String((i + 1) * 10 + (n % 10)),
-    })),
-  );
-}
+for (const q of topics("Food")) offer(2, q.category, q.source, q.text, q.items);
+const movies = topics("Movies").map((q) =>
+  select(q.category, q.source, q.text, q.items),
+);
 for (const letter of alphabet) {
   const has = (name: string) => normalize(name).includes(letter.toLowerCase());
   offer(
@@ -371,34 +211,25 @@ for (const letter of alphabet) {
     elements.filter((e) => has(e.name)),
   );
 }
-for (let length = 4; length <= 10; length++) {
-  offer(
-    3,
-    "Languages",
-    geography,
-    "Name a language with a " + length + "-letter English name.",
-    Object.values(languages)
-      .filter((l) => normalize(l.name).length === length)
-      .map((l) => ({ name: l.name, aliases: [l.native] })),
-  );
-  offer(
-    4,
-    "Capitals",
-    geography,
-    "Name a capital city with " + length + " letters. Ignore spaces.",
-    places
-      .filter((p) => normalize(p.capital).length === length)
-      .map((p) => ({ name: p.capital })),
-  );
-  offer(
-    5,
-    "Chemistry",
-    reference,
-    "Name a chemical element with " + length + " letters in its US name.",
-    elements.filter((e) => e.name.length === length),
-  );
-}
-
+offer(
+  3,
+  "Languages",
+  geography,
+  "Name a language.",
+  Object.values(languages).map((l) => ({ name: l.name, aliases: [l.native] })),
+);
+offer(
+  4,
+  "Capitals",
+  geography,
+  "Name a capital city.",
+  places.map((p) => ({ name: p.capital })),
+);
+offer(5, "Chemistry", reference, "Name a chemical element.", elements);
+const open = Object.entries(openTopics).map(([category, topic]) => {
+  const q = unpack(category, topic);
+  return select(category, q.source, q.text, q.items);
+});
 const mix = [
   "Easy",
   "Easy",
@@ -408,25 +239,24 @@ const mix = [
   "Moderate",
   "Hard",
 ] as const;
-export function calendarSet(date: string, original = false): Q[] {
+export function calendarSet(date: string): Q[] {
   const day = Math.floor(Date.parse(date) / 86400000);
-  // Advance each challenge category once per weekly rotation.
-  const pool = catalog[day % catalog.length];
-  const challenge = pool[Math.floor(day / catalog.length) % pool.length];
-  const selected = original
-    ? catalog.map((list, i) => list[(day + i * 13) % list.length])
-    : [...warm.map((list, i) => list[(day + i * 13) % list.length]), challenge];
+  const selected = warm.map((list, i) => list[(day + i * 13) % list.length]);
+  if (day % 3 === 2)
+    selected[0] = movies[(Math.floor(day / 3) + 1) % movies.length];
+  selected.push(open[day % open.length]);
   return selected.map((item, i) => {
     return question.parse({
       ...item,
       answers: item.answers.map((a) => ({
         ...a,
         weight: 1,
-        estimatedPoints: estimatePoints(item.category, item.text, a.name),
+        estimatedPoints:
+          a.estimatedPoints ?? estimatePoints(item.category, item.text, a.name),
       })),
       reviewed: false,
       date,
-      difficulty: original ? levels[i] : mix[i],
+      difficulty: mix[i],
       id: "calendar-" + date + "-" + i,
     });
   });

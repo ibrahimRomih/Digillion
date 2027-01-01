@@ -20,7 +20,6 @@ function grade(q: Q, input: string): Row {
 }
 const key = "digillion.daily.";
 let cards: Q[] = [];
-let originalDeck = false;
 export function dailySuggestions(index: number, input: string) {
   const q = cards[index];
   return q ? suggestions(variants(q), input) : [];
@@ -49,7 +48,6 @@ export function dailyView(
     if (name?.startsWith(key) && !name.startsWith(key + today + "."))
       localStorage.removeItem(name);
   }
-  let original = false;
   let rows: Row[] = [],
     deadline = 0;
   try {
@@ -59,7 +57,6 @@ export function dailyView(
       save.rows.length <= 7 &&
       Number.isFinite(save.deadline)
     ) {
-      original = save.mix !== 2;
       rows = save.rows;
       deadline = save.deadline;
     }
@@ -67,16 +64,12 @@ export function dailyView(
     localStorage.removeItem(slot);
   }
   if (date === today && action === "restart") {
-    original = false;
     rows = [];
     deadline = 0;
     action = "next";
     index = 0;
   }
-  if (cards[0]?.date !== today || originalDeck !== original) {
-    cards = calendarSet(today, original);
-    originalDeck = original;
-  }
+  if (cards[0]?.date !== today) cards = calendarSet(today);
   if (
     date === today &&
     action === "next" &&
@@ -91,14 +84,15 @@ export function dailyView(
     (now >= deadline ||
       (date === today && action === "answer" && index === rows.length))
   ) {
-    rows.push(grade(cards[rows.length], now >= deadline ? "" : input.trim()));
-    deadline = 0;
+    const expired = now >= deadline;
+    const row = grade(cards[rows.length], expired ? "" : input.trim());
+    if (expired || row.canonical) {
+      rows.push(row);
+      deadline = 0;
+    }
   }
   if (rows.length || deadline)
-    localStorage.setItem(
-      slot,
-      JSON.stringify({ rows, deadline, mix: original ? 1 : 2 }),
-    );
+    localStorage.setItem(slot, JSON.stringify({ rows, deadline }));
   const q = deadline ? cards[rows.length] : undefined;
   return {
     user,

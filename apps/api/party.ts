@@ -8,11 +8,7 @@ import { z } from "zod";
 import type { Express } from "express";
 import { rateLimit } from "express-rate-limit";
 import type { PartyView, Phase } from "../../packages/shared/party.ts";
-import {
-  match,
-  normalize,
-  type Q,
-} from "../../packages/question-engine/index.ts";
+import { match, normalize } from "../../packages/question-engine/index.ts";
 import { day, type Player } from "../../packages/shared/index.ts";
 
 type Puzzle = {
@@ -22,146 +18,14 @@ type Puzzle = {
   variants?: string[][];
   accept: (a: string) => boolean;
 };
-function shuffled<T>(items: T[]) {
-  for (let i = items.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
-    [items[i], items[j]] = [items[j], items[i]];
-  }
-  return items;
-}
-// Each room gets one frozen deck. Never draw an unpublished or active daily.
-export function deck(
-  previous: Q[] = [],
-  ordered = false,
-  practice = false,
-): Puzzle[] {
-  const pool = previous.filter(
-    (q) => practice || (q.reviewed && q.date < day()),
-  );
-  const cards: Puzzle[] = (ordered ? pool : shuffled(pool))
-    .slice(0, 7)
-    .map((q) => ({
-      text: q.text,
-      category: q.category,
-      example: q.answers[0].name,
-      variants: variants(q),
-      accept: (a) => !!match(q, a),
-    }));
-  const choose = (xs: string[]) => xs[randomInt(xs.length)];
-  const add = (
-    category: string,
-    text: string,
-    answers: string[],
-    numeric = false,
-  ) => {
-    cards.push({
-      category,
-      text,
-      example: choose(answers),
-      variants: answers.map((a) => [a]),
-      accept: (input) =>
-        numeric
-          ? /^[0-9]+$/.test(input) && answers.includes(String(Number(input)))
-          : answers.some((a) => normalize(a) === normalize(input)),
-    });
-  };
-  const months = Array.from({ length: 12 }, (_, i) =>
-    new Date(Date.UTC(2024, i, 1)).toLocaleString("en-US", {
-      month: "long",
-      timeZone: "UTC",
-    }),
-  );
-  const letter = choose(["r", "a", "e", "u"]);
-  add(
-    "Calendar",
-    "Name a month whose English name contains “" + letter.toUpperCase() + "”.",
-    months.filter((m) => m.toLowerCase().includes(letter)),
-  );
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  const start = randomInt(0, 18);
-  add(
-    "Alphabet",
-    "Give one letter strictly between " +
-      alphabet[start] +
-      " and " +
-      alphabet[start + 7] +
-      " that is not a vowel (A, E, I, O, U).",
-    [...alphabet.slice(start + 1, start + 7)].filter(
-      (c) => !"AEIOU".includes(c),
-    ),
-  );
-  const n = randomInt(3, 10);
-  const range = Array.from({ length: 99 }, (_, i) => i + 1);
-  add(
-    "Number sense",
-    "Give a two-digit multiple of " +
-      n +
-      " that is not a multiple of " +
-      (n + 1) +
-      ".",
-    range.filter((i) => i > 9 && i % n === 0 && i % (n + 1) !== 0).map(String),
-    true,
-  );
-  const days = [
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-  ];
-  const shift = randomInt(8, 28),
-    d = randomInt(7);
-  add(
-    "Calendar",
-    "If today is " +
-      days[d] +
-      ", what day of the week is it in " +
-      shift +
-      " days?",
-    [days[(d + shift) % 7]],
-  );
-  const goal = randomInt(6, 14);
-  add(
-    "Number sense",
-    "Give a two-digit number whose digits add up to " + goal + ".",
-    range
-      .filter((i) => i > 9 && Math.floor(i / 10) + (i % 10) === goal)
-      .map(String),
-    true,
-  );
-  const animals = [
-    "dolphin",
-    "badger",
-    "lizard",
-    "walrus",
-    "falcon",
-    "jaguar",
-    "donkey",
-    "rabbit",
-    "penguin",
-    "octopus",
-    "leopard",
-    "hamster",
-  ];
-  const animal = choose(animals);
-  let puzzle = animal;
-  while (puzzle === animal) puzzle = shuffled([...animal]).join("");
-  add("Word scramble", "Unscramble this animal name: " + puzzle.toUpperCase(), [
-    animal,
-  ]);
-  const base = randomInt(2, 6),
-    first = randomInt(1, 7);
-  add(
-    "Patterns",
-    "Each term multiplies by the same whole number. What follows " +
-      [0, 1, 2].map((i) => first * base ** i).join(", ") +
-      "?",
-    [String(first * base ** 3)],
-    true,
-  );
-  return ordered ? cards.slice(0, 7) : shuffled(cards.slice(0, 7));
+export function deck(): Puzzle[] {
+  return calendarSet(day()).map((q) => ({
+    text: q.text,
+    category: q.category,
+    example: q.answers[0].name,
+    variants: variants(q),
+    accept: (input) => !!match(q, input),
+  }));
 }
 type Seat = {
   id: string;
@@ -183,7 +47,6 @@ export type Room = {
   finalNames?: string[];
   instance?: string;
   allowed?: Set<string>;
-  pool?: Puzzle[];
   ring?: { order: string[]; prompt: number; used: string[]; change: boolean };
   mode?: "ring" | "classic";
 };
@@ -204,8 +67,8 @@ function prepareRing(r: Room) {
   const ids = r.players.map((p) => p.id);
   const first = randomInt(ids.length);
   const order = ids.slice(first).concat(ids.slice(0, first));
-  r.cards =
-    r.pool ?? deck([], true).filter((q) => (q.variants?.length ?? 0) > 1);
+  // Pick the UTC set at start so a lobby can stay open overnight.
+  r.cards = deck();
   r.ring = { order, prompt: 0, used: [], change: false };
 }
 function target(r: Room) {
@@ -393,6 +256,7 @@ export function act(
     closeRound(r, now);
     return;
   }
+  check(card(r).accept(input), "Try again — the clock is still running.");
   me.answer = input.trim();
   if (alive(r).every((p) => p.answer !== undefined)) closeRound(r, now);
 }
@@ -528,7 +392,6 @@ export function installParty(
         if (action === "create") {
           check(player.name, "Discord username unavailable.");
           check(rooms.size < 500, "Too many rooms. Try later.");
-          const previous = local ? [] : calendarSet(day(-1));
           {
             let key = "";
             do {
@@ -537,14 +400,10 @@ export function installParty(
                 () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[randomInt(32)],
               ).join("");
             } while (rooms.has(key));
-            const r = createRoom(key, player, deck(previous, false, true));
+            const r = createRoom(key, player, deck());
             r.instance = instance;
             if (instance) r.allowed = new Set([id]);
             r.mode = "ring";
-            const source = local ? calendarSet(day()) : previous;
-            r.pool = deck(source, true, true).filter(
-              (q) => q.variants!.length > 1,
-            );
             rooms.set(key, r);
             return void res.json(view(r, id, Date.now()));
           }

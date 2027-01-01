@@ -21,6 +21,12 @@ it("keeps the same set for everyone and changes every slot each day", () => {
       next.some((q, k) => q.text === last[k].text || q.answers.length < 8)
     )
       throw Error(day(i));
+    expect(new Set(next.map((q) => q.category)).size).toBe(7);
+    expect(next.map((q) => q.text).join(" ")).not.toMatch(
+      /atomic number|\d+ to \d+|\d+-letter|IANA|prime number|Gregorian|\d+ letters/i,
+    );
+    expect(next[2].category).toBe("Food");
+    expect(next.some((q) => q.category === "Numbers")).toBe(false);
     sets.add(JSON.stringify(next.map((q) => q.text).sort()));
     for (const q of next) if (q.category === "History") history.add(q.text);
     last = next;

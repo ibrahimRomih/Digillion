@@ -165,10 +165,6 @@ rate("Zodiac", 31, "Taurus|Cancer|Virgo|Libra|Pisces");
 rate("Zodiac", 43, "Aquarius|Capricorn|Sagittarius");
 
 export function estimatePoints(category: string, text: string, name: string) {
-  // Simple arithmetic has no reliable rarity signal. Identical tasks pay equally.
-  if (category === "Numbers") return 25;
-  if (category === "Mathematics") return 50;
-  if (category === "Calendar") return 60;
   const base = ratings.get(category + "/" + name.toLowerCase()) ?? 56;
   const letter = text.match(
     /(?:letter |containing |with )“?([A-Z])(?:”|\b)/,

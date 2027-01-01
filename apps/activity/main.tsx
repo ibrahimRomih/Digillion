@@ -16,7 +16,6 @@ import {
   Copy,
   Check,
   ArrowLeft,
-  RotateCw,
   UserRound,
   ChevronDown,
 } from "lucide-react";
@@ -28,7 +27,6 @@ import "@fontsource/pixelify-sans/700.css";
 import { Title, World } from "./World";
 import Miner, { layer } from "./Miner";
 import Party from "./Party";
-import { yearFact } from "../../packages/question-engine/suggest";
 import { dailyView, dailySuggestions, dailyMaximum, examples } from "./daily";
 import type { Player } from "../../packages/shared/index";
 let player: Player;
@@ -238,6 +236,12 @@ function App() {
       else if (!data.question && page === "Play" && !data.rows.length)
         go("Daily");
       else if (page === "Party" || (!v && !local)) return;
+      else if (
+        data.question &&
+        action === "answer" &&
+        data.rows.length === index
+      )
+        return false as const;
       else if (data.question) go("Play");
       else if (action === "answer" || page === "Play") go("Reveal");
     } catch (e) {
@@ -248,11 +252,11 @@ function App() {
   }
   useEffect(() => {
     login()
-      .then((only) => {
+      .then(async (only) => {
         if (only) return setLan(true);
         if (!local) go("Party");
         else if (soloOnly) go("Daily");
-        return call();
+        await call();
       })
       .catch((e) => err(message(e)));
     const t = setInterval(() => tick(Date.now() + offset.current), 200);
@@ -338,9 +342,7 @@ function App() {
     last = rows.at(-1),
     done = n === 7,
     num = numberOf(date);
-  const clock = new Date(Date.parse(date) + 86400000 - now)
-    .toISOString()
-    .slice(11, 19);
+
   const time = Math.max(0, v.deadline - now) / 1000;
   const stats = (label: string, value: React.ReactNode) => (
     <div className="line" key={label}>
@@ -525,11 +527,7 @@ function App() {
                 )}
               </section>
               <footer>
-                <span>
-                  <RotateCw />
-                  Resets in <b>{clock}</b>
-                </span>
-                <span>
+                <span style={{ marginLeft: "auto" }}>
                   {new Date(date).toLocaleDateString("en-US", {
                     timeZone: "UTC",
                     month: "long",
@@ -572,7 +570,6 @@ function App() {
                   <h2>{v.question}</h2>
                   <Answer
                     key={n}
-                    category={v.category}
                     lookup={(value) => dailySuggestions(n, value)}
                     submit={(value) => call("answer", n, value)}
                   />
@@ -583,26 +580,17 @@ function App() {
                     Question {n} / 7 · {last.category}
                   </div>
                   <p>{last.question}</p>
-                  <h2>
-                    {last.canonical || last.input || "Time up or skipped"}
-                  </h2>
+                  <h2>{last.canonical || last.input || "Time up"}</h2>
                   <h3 style={{ color: colors[tier(last.points)] }}>
                     <Spark i={tier(last.points)} />
-                    {last.points ? tiers[tier(last.points)] : "Incorrect"} · +
+                    {last.points ? tiers[tier(last.points)] : "Miss"} · +
                     <Counter points={last.points} /> pts · +{last.points + 1} m
                   </h3>
                   <p>
                     {last.points ? (
-                      ["Numbers", "Mathematics", "Calendar"].includes(
-                        last.category,
-                      ) ? (
-                        "Correct · Fixed puzzle score"
-                      ) : (
-                        "Correct · Estimated rarity"
-                      )
+                      "Correct · Estimated rarity"
                     ) : (
                       <>
-                        {last.category === "Calendar" && yearFact(last.input)}{" "}
                         Valid answers include{" "}
                         {examples(n - 1)
                           .slice(0, 4)
@@ -630,18 +618,21 @@ function App() {
                   {page === "How to play" && (
                     <>
                       <p>
-                        Find a correct answer few others will think of. Type one
-                        answer in 25 seconds. The rarer it is, the more you
+                        Find a correct answer few others will think of. You have
+                        25 seconds per question. The rarer it is, the more you
                         score.
                       </p>
                       {guide}
                       <p>
-                        Misses and skips score zero. Dig one metre per round
-                        plus one per point. Your progress stays on this device
-                        until midnight UTC. Reloading keeps the timer running.
-                        Familiar answers earn fewer points. Less obvious answers
-                        earn more. We estimate which answers players will think
-                        of first. Number and calendar puzzles give fixed points.
+                        Try again as often as you like. Only a timeout scores
+                        zero. Dig one metre per round plus one per point. Your
+                        progress stays on this device until midnight UTC.
+                        Reloading keeps the timer running. Familiar answers earn
+                        fewer points. Less obvious answers earn more. We
+                        estimate which answers players will think of first.
+                        Press Enter after three or more letters to check a
+                        guess. Press Enter again to accept a suggested
+                        correction.
                       </p>
                       {primary("Back to daily", () => go("Daily"))}
                     </>

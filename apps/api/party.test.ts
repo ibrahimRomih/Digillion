@@ -1,4 +1,4 @@
-import { it, expect } from "vitest";
+import { it, expect, vi } from "vitest";
 import { deck, view, createRoom, act, advance } from "./party.ts";
 function start() {
   const r = createRoom("ABCDEF", { id: "a", name: "A", hearts: 3 }, deck());
@@ -39,8 +39,11 @@ it("eliminates the host under the same rules and stops with a winner", () => {
   const r = start();
   for (let i = 0; i < 3; i++) {
     const now = r.until - 1000;
-    act(r, "a", "answer", now, i, r.match, "wrong");
+    expect(() => act(r, "a", "answer", now, i, r.match, "wrong")).toThrow(
+      "Try again",
+    );
     act(r, "b", "answer", now, i, r.match, r.cards[i].example);
+    advance(r, r.until);
     advance(r, r.until);
   }
   expect(r.phase).toBe("finished");
@@ -61,9 +64,8 @@ it("handles simultaneous elimination as a draw", () => {
   expect(r.phase).toBe("finished");
   expect(view(r, "b", 200000).winners).toEqual([]);
 });
-it("has a valid example for every procedural challenge", () => {
-  for (let i = 0; i < 30; i++)
-    for (const q of deck()) expect(q.accept(q.example)).toBe(true);
+it("has a valid example for each daily question", () => {
+  for (const q of deck()) expect(q.accept(q.example)).toBe(true);
 });
 function ring() {
   const r = createRoom("RING01", { id: "one", name: "One", hearts: 3 }, deck());
@@ -144,4 +146,28 @@ it("a disconnected target cannot take the next turn away", () => {
   act(r, first, "leave", 3900, 0, r.match);
   advance(r, 4900);
   expect(r.players[view(r, next, 4900).active].id).toBe(next);
+});
+
+it("updates an overnight lobby at start and keeps the same questions during play", () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date("2026-12-31T23:59:59Z"));
+    const room = createRoom(
+      "ABCDEF",
+      { id: "a", name: "A", hearts: 3 },
+      deck(),
+    );
+    room.mode = "ring";
+    room.players.push({ id: "b", name: "B", hearts: 3 });
+    const yesterday = room.cards[0].text;
+    vi.advanceTimersByTime(1000);
+    act(room, "a", "start", 0, 0, room.match);
+    expect(room.cards[0].text).not.toBe(yesterday);
+    expect(room.cards[0].text).toContain("movie genre");
+    vi.advanceTimersByTime(86400000);
+    advance(room, 3500);
+    expect(room.cards[0].text).toContain("movie genre");
+  } finally {
+    vi.useRealTimers();
+  }
 });

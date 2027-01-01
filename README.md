@@ -16,4 +16,4 @@ With Node 24 and no Discord environment variables, run npm ci, npm test, npm run
 
 ## Data and operation
 
-Run one instance. Sessions and parties are held in process memory and reset on restart. Sessions expire after six hours and idle rooms after 30 minutes. No database is required. Solo scores are unranked. Today’s run is stored per account in the browser and cleared at UTC rollover or on the next open. Question templates can repeat. Discord parties draw from the previous UTC day. No live question service is needed.
+Run one instance. Sessions and parties are held in process memory and reset on restart. Sessions expire after six hours and idle rooms after 30 minutes. No database is required. Solo scores are unranked. Today’s run is stored per account in the browser and cleared at UTC rollover or on the next open. Question templates can repeat. Cave Ring uses the same UTC questions as solo at match start. Matches in progress keep their set. Only timeouts cost a heart. No live question service is needed.

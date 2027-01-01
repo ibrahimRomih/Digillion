@@ -30,7 +30,6 @@ export function suggestions(
 ) {
   const key = normalize(input);
   if (key.length < 3 || key.length > 80) return [];
-  const numeric = /^\d+$/.test(key);
   const hits: { name: string; rank: number }[] = [];
   for (const group of groups) {
     const name = group[0];
@@ -40,10 +39,7 @@ export function suggestions(
       const word = normalize(option);
       if (word === key) return [];
       if (word.startsWith(key)) rank = Math.min(rank, word.length - key.length);
-      else if (numeric) {
-        if (/^\d+$/.test(word) && word.length === key.length)
-          rank = Math.min(rank, 100 + Math.abs(Number(word) - Number(key)));
-      } else if (word.includes(key))
+      else if (word.includes(key))
         rank = Math.min(rank, 100 + word.indexOf(key));
       else if (key.length >= 4) {
         const limit = key.length >= 10 ? 3 : key.length >= 6 ? 2 : 1;
@@ -57,19 +53,4 @@ export function suggestions(
   return hits
     .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name))
     .map((x) => x.name);
-}
-export function yearFact(input: string) {
-  if (!/^\d{4}$/.test(input.trim())) return "";
-  const year = Number(input);
-  if (year < 1000) return "";
-  const weekday = [
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-  ][new Date(Date.UTC(year, 0, 1)).getUTCDay()];
-  return "January 1, " + year + " was a " + weekday + ".";
 }

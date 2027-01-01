@@ -1,76 +1,63 @@
 import { useRef, useState, useEffect } from "react";
 import { CornerDownLeft } from "lucide-react";
-import { yearFact } from "../../packages/question-engine/suggest";
 import { normalize } from "../../packages/question-engine/index";
 
 export default function Answer({
   submit,
   lookup,
-  category,
   party = false,
-  ring = false,
   disabled = false,
 }: {
-  submit: (value: string) => Promise<void>;
+  submit: (value: string) => Promise<void | false>;
   lookup: (value: string) => string[] | Promise<string[]>;
-  category?: string;
   party?: boolean;
-  ring?: boolean;
   disabled?: boolean;
 }) {
-  const [typed, type] = useState(""),
-    [options, setOptions] = useState<string[]>([]),
+  const [options, setOptions] = useState<string[]>([]),
     [selected, select] = useState(0),
+    [retry, setRetry] = useState(false),
     [pending, wait] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const revision = useRef(0);
-  const timer = useRef<number | undefined>(undefined);
   const live = options[selected];
   function clear() {
     revision.current++;
-    window.clearTimeout(timer.current);
     setOptions([]);
     select(0);
   }
   useEffect(
     () => () => {
       revision.current++;
-      window.clearTimeout(timer.current);
     },
     [],
   );
-  function update(value: string) {
-    type(value);
-    clear();
-    if (normalize(value).length < 3) return;
-    const current = revision.current;
-    if (!party) {
-      const local = lookup(value);
-      if (Array.isArray(local)) setOptions(local);
-      return;
-    }
-    timer.current = window.setTimeout(async () => {
-      try {
-        const matches = await lookup(value);
-        if (revision.current === current) setOptions(matches);
-      } catch {
-        /* A hint is optional. The answer can still be submitted. */
-      }
-    }, 100);
-  }
-  async function lock(value: string) {
+  async function lock(value: string, offer = true) {
     if (disabled || pending) return;
     clear();
     wait(true);
     try {
-      await submit(value);
+      if ((await submit(value)) === false) {
+        const current = revision.current;
+        let matches: string[] = [];
+        if (offer && normalize(value).length >= 3) {
+          try {
+            matches = await lookup(value);
+          } catch {
+            /* Keep retries available offline. */
+          }
+        }
+        if (current !== revision.current) return;
+        setOptions(matches);
+        setRetry(!matches.length);
+        field.current?.select();
+      }
     } finally {
       wait(false);
     }
   }
   function check() {
     const raw = field.current!.value.trim();
-    if (raw) void lock(live || raw);
+    if (raw) void lock(live || raw, !live);
   }
   function cycle(step: number) {
     select((i) => (i + step + options.length) % options.length);
@@ -92,11 +79,14 @@ export default function Answer({
           spellCheck={false}
           autoCorrect="off"
           autoComplete="off"
-          placeholder="Type 3 letters or digits for hints…"
+          placeholder="Type your answer and press Enter…"
           maxLength={160}
           required
           readOnly={pending}
-          onChange={(e) => update(e.currentTarget.value)}
+          onChange={() => {
+            setRetry(false);
+            clear();
+          }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
             if (e.key === "Escape") {
@@ -113,8 +103,7 @@ export default function Answer({
             e.preventDefault();
             if (e.repeat) return;
             const value = e.currentTarget.value.trim();
-            if (e.ctrlKey && !value && !ring) void lock("");
-            else if (e.shiftKey && value) void lock(value);
+            if (e.shiftKey && value) void lock(value, false);
             else check();
           }}
         />
@@ -127,9 +116,6 @@ export default function Answer({
       </form>
       {live && (
         <div className="live" role="status">
-          {category === "Calendar" && yearFact(typed) && (
-            <span>{yearFact(typed)} </span>
-          )}
           <button type="button" onClick={check}>
             Did you mean <strong>{live}</strong>? <kbd>Enter</kbd>
           </button>
@@ -148,7 +134,7 @@ export default function Answer({
         <span>
           {live ? (
             <>
-              <kbd>Shift + Enter</kbd> Keep original
+              <kbd>Shift + Enter</kbd> Submit original
             </>
           ) : (
             <>
@@ -156,11 +142,7 @@ export default function Answer({
             </>
           )}
         </span>
-        {!ring && (
-          <button disabled={pending || disabled} onClick={() => lock("")}>
-            Skip question {!typed && <kbd>Ctrl + Enter</kbd>}
-          </button>
-        )}
+        {retry && <span role="status">Try again · Clock still running</span>}
       </div>
     </div>
   );

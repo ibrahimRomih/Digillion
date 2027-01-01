@@ -104,7 +104,9 @@ export default function Party({ post, local, quiet, exit }: Props) {
       if (version !== revision.current) return;
       const msg = (e as Error).message;
       if (msg.includes("expired") || msg.includes("Join the party")) clear();
-      if (msg.startsWith("Try again") || msg.startsWith("Already used"))
+      if (action === "answer" && msg.startsWith("Try again"))
+        return false as const;
+      if (msg.startsWith("Already used"))
         document
           .querySelector<HTMLInputElement>("input[name=answer]")
           ?.select();
@@ -277,8 +279,6 @@ export default function Party({ post, local, quiet, exit }: Props) {
                       )}
                       {target?.me ? (
                         <Answer
-                          ring
-                          category={r.category}
                           lookup={(input) =>
                             post("party", {
                               action: "suggest",
